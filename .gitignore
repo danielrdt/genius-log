@@ -1,0 +1,8 @@
+node_modules
+/build
+/.svelte-kit
+/data
+.env
+genius-gateway/
+*.jsonl
+scripts/deploy-to-nas.ps1
