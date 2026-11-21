@@ -1,5 +1,6 @@
-# --- build stage ---------------------------------------------------------
-FROM node:22-alpine AS build
+# --- build stage (always runs on the native build platform: the output is plain JS,
+#     so no Node runs under QEMU emulation when building the arm64 image) -----
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
