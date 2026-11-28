@@ -12,7 +12,7 @@ RSSI is as measured at the gateway.
 
 ## Fault and acknowledgement (`0x00/0x00`, 36 bytes)
 
-Byte 28 is the flag (`0x08` fault, `0x10` muted), bytes 32–35 the detector SN (LE).
+Byte 28 is the set mask (`0x08` fault, `0x10` muted), bytes 32–35 the detector SN (LE).
 
 | Time | Module | RSSI | Hex |
 |---|---|---|---|
@@ -24,6 +24,16 @@ Byte 28 is the flag (`0x08` fault, `0x10` muted), bytes 32–35 the detector SN 
 Counts over 08.–21.11.: flag `0x08` 151 frames (one burst), flag `0x10` 408 frames (three bursts). No other flag value, and no frame for a "fault cleared" transition was seen
 (not when the missing module returned on 14.11. around 17:17, not after re-commissioning on 15.11. 17:36).
 A second fault (c90b, 15.11. about 03:50, audible and shown by the Genius Control app) was not captured.
+
+## Battery low, 28.11. (`0x00/0x00`)
+
+Bytes 28–29 = set mask, bytes 30–31 = cleared mask. The acoustic readout reported an empty radio module battery (bc5f).
+
+| Time | Content | RSSI | Hex |
+|---|---|---|---|
+| 28.11. 05:08:36 | `0x0004` set | -78 | `02cc1803ffffffff0383a7bc5f0383a7bc5fa31ad90b0ff44800000004000000c88aa282` |
+| 28.11. 06:02:45 | `0x0004` set again | – | `02cc1803ffffffff0383a7bc5f0383a7bc5fa31ad90b0ff54800000004000000c88aa282` |
+| 28.11. 06:15:24 | `0x0004` cleared | -76 | `028f1803ffffffff0383a7bc5f0383a7bc5fa31ad90b0ff64800000000000400c88aa282` |
 
 ## Supervision series and escalation
 

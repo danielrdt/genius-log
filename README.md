@@ -117,8 +117,8 @@ Filter: search for a device number in hex (e.g. `090ca19c`) and tick the checkbo
 
 ## Telegram types with confidence
 
-Besides the documented telegrams the parser also recognises those found in operation (radio network fault and
-acknowledgement, radio link series, "module missing", 0x11, 0x22). Every type carries a meaning and a confidence
+Besides the documented telegrams the parser also recognises those found in operation (status changes with set and
+cleared flags such as radio link fault, muted and battery low, radio link series, "module missing", 0x11, 0x22). Every type carries a meaning and a confidence
 (high / medium / low) in the detail view. The complete overview is in
 [docs/genius-telegramme.md](docs/genius-telegramme.md); raw frames of the radio link supervision are in
 [docs/captures-radio-link-supervision.md](docs/captures-radio-link-supervision.md).

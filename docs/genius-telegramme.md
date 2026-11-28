@@ -36,7 +36,7 @@ Every telegram is sent many times in a row (wake-up of the sleeping receivers).
 | `0x66/0x01` | 32 B | 0x20 | 23–24 | no | **CommissioningProbe Response**: reply to the request, payload = SN of the requester | High | Documentation, first seen on 11.11. (one per module). |
 | `0x55/0x06` | 28 B | 0x40 | 754 (08.11.) | no | **ConfigCheckProbe Request** (signal probe / line termination test) | High | Documentation; source `837dd2a8` (probably the gateway, not verified). |
 | `0x55/0x08` | 36 B | 0x23 | 402 (08.11.) | no | **ConfigCheckProbe Response**: every radio module answers once per sweep | High | Documentation, replies from 8 modules. |
-| `0x00/0x00` | 36 B | 0x48 | 151, 408 | yes according to the documentation (not verifiable here) | **Alarming**; here with start field `0x08` = **fault** and `0x10` = **muted**. Detector (bytes 32–35, LE) `c88aa282` = 2191690440 = serial number of the smoke detector "1.OG links Flur" (confirmed by the user) | High | Genius Control (screenshot 14.11.): 04:48 "Störung der Funkvernetzung" and 07:35 "quittiert", both for radio module 2208808031 (= bc5f, the reporting module). This matches start field 0x08 (03:48:23 UTC) and 0x10 (06:36:01 UTC). The values 0x08/0x10 are not documented and do not match the radio state mask of the acoustic readout (where `RadioLinkError` would be 0x40). Control only names the reporting module; the missing one (c90b) is only in `0x33/0x02`. |
+| `0x00/0x00` | 36 B | 0x48 | 151, 408 | yes according to the documentation (not verifiable here) | **Status change** (alarm start/stop is the alarm bit): set mask / cleared mask, see below. Observed: `0x08` = **radio link fault**, `0x10` = **muted**, `0x04` = **battery low**. Detector (bytes 32–35, LE) `c88aa282` = 2191690440 = serial number of the smoke detector "1.OG links Flur" (confirmed by the user) | High | Genius Control (screenshot 14.11.): 04:48 "Störung der Funkvernetzung" and 07:35 "quittiert", both for radio module 2208808031 (= bc5f, the reporting module). This matches start field 0x08 (03:48:23 UTC) and 0x10 (06:36:01 UTC). The values 0x08/0x10 are not documented and do not match the radio state mask of the acoustic readout (where `RadioLinkError` would be 0x40). Control only names the reporting module; the missing one (c90b) is only in `0x33/0x02`. |
 | `0x33/0x00` | 28 B | 0x20 | 26 | **no** (never, 10 days) | **Daily series** per module, about 6–8 bursts about 2 min apart, starting at 00:03 of the line clock (17:15 UTC on the test line) | Medium–High | Observed daily since 08.11., no replies. The documentation (`acoustic-readout.md`, radio switch mask bit 3 `RadioLinkSupervision`) mentions "periodic link-supervision heartbeats"; Genius Control reported the failure of c90b as a radio link supervision fault. That exactly this series is the heartbeat is not proven. |
 | `0x33/0x01` | 28 B | 0x04 | 26 (+12 relayed) | yes (hops 1 on 08.11.) | unknown; came after 0x11/0x22 during commissioning and after a module failure | Low | 5 observations. |
 | `0x33/0x02` | 32 B | 0x24 | 10–20 | unknown | **Fault report "module missing"**: payload = SN of the missing module (`83a7c90b`) | Medium | 3 observations after failures; the second one 2 min before the fault. |
@@ -44,6 +44,20 @@ Every telegram is sent many times in a row (wake-up of the sleeping receivers).
 | `0x11/0x01` | 28 B | 0x28 | 11 | unknown | unknown; 2 s before the fault on 14.11. | Low | 2 observations. |
 | `0x22/0x00` | 33 B | 0x08 | 23 | yes (hops 1 on 11.11.) | unknown; follows every 0x11 after exactly 92 s (not always received, missing on 15.11.). 5 payload bytes: time h:m:s of a free-running line clock + 16-bit day counter (see below) | Low (function), Medium (payload) | 6 observations; e.g. `0026390600` = 00:38:57, counter 6. |
 | `0x00/0x04` | 29 B | – | – | yes (documentation) | **Line test start/stop** | High (documentation) | Did not appear in our captures. |
+
+## Status change telegram (`0x00/0x00`, 36 B)
+
+Bytes 28–29: flags that became **set** (u16 LE). Bytes 30–31: flags that were **cleared** (u16 LE). Bytes 32–35: smoke detector SN (LE).
+Bit names as used by the Genius Gateway (`GeniusDeviceStatus.h`). They differ from the radio state mask of the acoustic readout.
+
+| Bit | Meaning | Evidence |
+|---|---|---|
+| `0x0001` | alarm (set = start, cleared = stop) | documented |
+| `0x0002` | device fault | gateway source only |
+| `0x0004` | battery low | observed 28.11. (hallway module bc5f, acoustic readout: radio module battery empty): set 05:08 and again 06:02 UTC, cleared 06:15 UTC |
+| `0x0008` | radio link fault | observed; a "cleared" was never received, not even after re-commissioning |
+| `0x0010` | fault muted | observed after pressing the button |
+| `0x0020` | dismounted | gateway source only |
 
 ## Relations
 

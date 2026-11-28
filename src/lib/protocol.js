@@ -78,13 +78,16 @@ export const PACKET_TYPES = {
 	'linetest-stop': { name: 'Line test stop', cls: 't-lt-stop' },
 	'alarm-start': { name: 'Alarm Start', cls: 't-alarm-start' },
 	'alarm-stop': { name: 'Alarm Stop', cls: 't-alarm-stop' },
-	'alarm-unknown': { name: 'Alarm (unclear)', cls: 't-unknown' },
+	'alarm-unknown': { name: 'Status change (empty)', cls: 't-unknown' },
 	'cfg-probe': { name: 'ConfigCheckProbe (0x05)', cls: 't-cfg-req' },
 	'cfg-req': { name: 'ConfigCheckProbe Request', cls: 't-cfg-req' },
 	'cfg-resp': { name: 'ConfigCheckProbe Response', cls: 't-cfg-resp' },
-	// Found by observation (2026-11), see docs/genius-telegramme.md. Alarm family 0x00 with other codes:
+	// Status change telegrams (family 0x00, 36 B) with other flags than the alarm, see docs/genius-telegramme.md:
 	'fault-radio': { name: 'Radio network fault', cls: 't-fault' },
 	'fault-ack': { name: 'Fault acknowledged', cls: 't-fault-ack' },
+	'batt-low': { name: 'Battery low', cls: 't-fault' },
+	'batt-ok': { name: 'Battery low cleared', cls: 't-alarm-stop' },
+	status: { name: 'Status change', cls: 't-new' },
 	// Family 0x33: radio link supervision (daily series per module, fault report)
 	'sup-beat': { name: 'Radio link series', cls: 't-sup' },
 	'sup-33-1': { name: '0x33/01 (unclear)', cls: 't-new' },
@@ -113,7 +116,10 @@ export const PACKET_INFO = {
 	'linetest-stop': { conf: 'high', text: 'Stop line test (documented, not seen in the captures).' },
 	'alarm-start': { conf: 'high', text: 'Smoke detected, start alarm (documented). Forwarded.' },
 	'alarm-stop': { conf: 'high', text: 'Stop the alarm or mute it with the button (documented).' },
-	'alarm-unknown': { conf: 'low', text: 'Alarm family telegram with an unknown code in the start field.' },
+	'alarm-unknown': { conf: 'low', text: 'Status change telegram with neither a set nor a cleared flag.' },
+	'batt-low': { conf: 'medium', text: 'Battery low flag (0x04) set. Observed once; the acoustic readout showed an empty radio module battery. The telegram does not say which battery.' },
+	'batt-ok': { conf: 'medium', text: 'Battery low flag (0x04) cleared. Observed once, after the user handled the fault at the detector.' },
+	status: { conf: 'low', text: 'Status change with other flags, see the field table.' },
 	'cfg-probe': { conf: 'low', text: 'Assumed from the documentation, never observed.' },
 	'cfg-req': { conf: 'high', text: 'Signal probe / line termination test: request to all modules within direct range (documented). Not forwarded.' },
 	'cfg-resp': { conf: 'high', text: 'Reply to the ConfigCheckProbe (documented): every module answers once with its own SN and line.' },
@@ -148,8 +154,43 @@ function classifyRf(data) {
 export const isGenius = (data) => data.length > 0 && data[0] === 0x02;
 export const isGeniusHex = (hex) => hex.startsWith('02');
 
-/** Codes of the alarm family's "Start" field (byte 28). 0x01 is documented; 0x08/0x10 were observed. */
-export const ALARM_CODE = { fire: 0x01, radioFault: 0x08, faultAck: 0x10 };
+/**
+ * Status change telegrams carry two little-endian 16-bit masks: the flags that became set (bytes 28-29) and
+ * those that were cleared (bytes 30-31). Bit names as used by the Genius Gateway (GeniusDeviceStatus.h);
+ * observed here: 0x04 (radio module battery empty), 0x08, 0x10. 0x01 is the documented alarm.
+ */
+export const STATUS_FLAG = { alarm: 0x01, deviceFault: 0x02, batteryLow: 0x04, radioFault: 0x08, muted: 0x10, dismounted: 0x20 };
+const FLAG_NAMES = {
+	0x01: 'alarm',
+	0x02: 'device fault',
+	0x04: 'battery low',
+	0x08: 'radio link fault',
+	0x10: 'fault muted',
+	0x20: 'dismounted'
+};
+
+export const statusMasks = (data) => ({ set: data[28] | (data[29] << 8), cleared: data[30] | (data[31] << 8) });
+
+export function describeFlags(mask) {
+	if (!mask) return 'none (0000)';
+	const names = [];
+	for (let bit = 1; bit <= 0x8000; bit <<= 1) {
+		if (mask & bit) names.push(FLAG_NAMES[bit] ?? `unknown 0x${bit.toString(16).padStart(4, '0')}`);
+	}
+	return `${names.join(', ')} (0x${mask.toString(16).padStart(4, '0')})`;
+}
+
+function classifyStatus(data) {
+	const { set, cleared } = statusMasks(data);
+	const F = STATUS_FLAG;
+	if (set & F.alarm) return 'alarm-start';
+	if (cleared & F.alarm) return 'alarm-stop';
+	if (set & F.radioFault) return 'fault-radio';
+	if (set & F.muted) return 'fault-ack';
+	if (set & F.batteryLow) return 'batt-low';
+	if (cleared & F.batteryLow) return 'batt-ok';
+	return set || cleared ? 'status' : 'alarm-unknown';
+}
 
 export function classify(data) {
 	if (isRf(data)) {
@@ -171,13 +212,8 @@ export function classify(data) {
 	else if (t === 0x04 && len === 29) {
 		if (data[28] === 0x06) id = 'linetest-start';
 		else if (data[28] === 0x00) id = 'linetest-stop';
-	} else if (t === 0x00 && len === 36) {
-		if (data[28] === ALARM_CODE.fire) id = 'alarm-start';
-		else if (data[28] === ALARM_CODE.radioFault) id = 'fault-radio';
-		else if (data[28] === ALARM_CODE.faultAck) id = 'fault-ack';
-		else if (data[30] === 0x01) id = 'alarm-stop';
-		else id = 'alarm-unknown';
-	} else if (t === 0x05 && len === 29) id = 'cfg-probe';
+	} else if (t === 0x00 && len === 36) id = classifyStatus(data);
+	else if (t === 0x05 && len === 29) id = 'cfg-probe';
 	else if (t === 0x06 && len === 28) id = 'cfg-req';
 	else if (t === 0x08 && len === 36) id = 'cfg-resp';
 	return { id, ...PACKET_TYPES[id] };
@@ -271,17 +307,13 @@ export function fields(data) {
 		case 'alarm-stop':
 		case 'alarm-unknown':
 		case 'fault-radio':
-		case 'fault-ack': {
-			const code = data[28];
-			const codeText =
-				code === ALARM_CODE.fire ? 'Start alarm (01)'
-				: code === ALARM_CODE.radioFault ? 'Radio network fault (08)'
-				: code === ALARM_CODE.faultAck ? 'Fault acknowledged (10)'
-				: code === 0 ? 'no' : 'unknown (' + hexOf(28, 1) + ')';
-			add(28, 1, 'Start / event code', 'value', codeText);
-			add(29, 1, 'constant', 'const', hexOf(29, 1));
-			add(30, 1, 'Stop', 'value', data[30] ? 'yes' : 'no');
-			add(31, 1, 'constant', 'const', hexOf(31, 1));
+		case 'fault-ack':
+		case 'batt-low':
+		case 'batt-ok':
+		case 'status': {
+			const { set, cleared } = statusMasks(data);
+			add(28, 2, 'Status flags set', 'value', describeFlags(set));
+			add(30, 2, 'Status flags cleared', 'value', describeFlags(cleared));
 			add(32, 4, 'Detector SN (smoke detector)', 'sn', formatSn(le32(data, 32)) + ' (LE)');
 			pos = 36;
 			break;
@@ -358,7 +390,7 @@ export function summarize(data) {
 		s.hops = 15 - data[22];
 		s.seq = data[23];
 	}
-	if (['alarm-start', 'alarm-stop', 'fault-radio', 'fault-ack'].includes(type.id)) s.detector = le32(data, 32);
+	if (data.length === 36 && data[26] === 0x00 && data[27] === 0x00) s.detector = le32(data, 32);
 	if (type.id === 'commissioning') s.newLine = be32(data, 28);
 	if (type.id === 'probe-resp') s.req = be32(data, 28);
 	if (type.id === 'sup-missing') s.missing = be32(data, 28);

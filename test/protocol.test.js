@@ -104,14 +104,26 @@ describe('telegrams found by observation (2026-11)', () => {
 		expect(s.nonGenius).toBeUndefined();
 		// fire alarm and an unknown code are not confused with them
 		expect(classify(alarmStart()).id).toBe('alarm-start');
-		expect(classify(genius({ type: 0, family: 0, extra: [0x20, 0, 0, 0, 1, 2, 3, 4] })).id).toBe('alarm-unknown');
+		expect(classify(genius({ type: 0, family: 0, extra: [0x20, 0, 0, 0, 1, 2, 3, 4] })).id).toBe('status');
+		expect(classify(genius({ type: 0, family: 0, extra: [0, 0, 0, 0, 1, 2, 3, 4] })).id).toBe('alarm-unknown');
 	});
 
 	it('names the code and the detector serial in the field table', () => {
 		const f = fields(fromHex(FAULT));
-		expect(f.find((x) => x.start === 28).text).toContain('Radio network fault');
+		expect(f.find((x) => x.start === 28).text).toContain('radio link fault');
 		expect(f.find((x) => x.start === 32).text).toContain('2191690440');
-		expect(fields(fromHex(ACK)).find((x) => x.start === 28).text).toContain('acknowledged');
+		expect(fields(fromHex(ACK)).find((x) => x.start === 28).text).toContain('fault muted');
+	});
+
+	it('reads set and cleared flag masks (battery low from a real capture)', () => {
+		const set = fromHex('02cc1803ffffffff0383a7bc5f0383a7bc5fa31ad90b0ff44800000004000000c88aa282');
+		const cleared = fromHex('028f1803ffffffff0383a7bc5f0383a7bc5fa31ad90b0ff64800000000000400c88aa282');
+		expect(classify(set).id).toBe('batt-low');
+		expect(classify(cleared).id).toBe('batt-ok');
+		expect(fields(cleared).find((x) => x.start === 30).text).toBe('battery low (0x0004)');
+		expect(fields(cleared).find((x) => x.start === 28).text).toBe('none (0000)');
+		expect(summarize(cleared).detector).toBe(2191690440);
+		expect(classify(genius({ type: 0, family: 0, extra: [0, 0, 1, 0, 1, 2, 3, 4] })).id).toBe('alarm-stop');
 	});
 
 	it('separates the supervision series from the commissioning probe by the family byte', () => {
