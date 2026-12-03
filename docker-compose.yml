@@ -1,7 +1,6 @@
 services:
   genius-logger:
-    build: .
-    image: genius-logger:latest
+    image: ghcr.io/danielrdt/genius-log:latest
     container_name: genius-logger
     restart: unless-stopped
     env_file: .env

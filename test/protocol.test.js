@@ -126,6 +126,19 @@ describe('telegrams found by observation (2026-11)', () => {
 		expect(classify(genius({ type: 0, family: 0, extra: [0, 0, 1, 0, 1, 2, 3, 4] })).id).toBe('alarm-stop');
 	});
 
+	it('recognises the module-present answer 0x33/03 (real capture, 03.12.2026)', () => {
+		const d = fromHex('02130070ffffffff7084ce70407084ce704068fd70d20fb024003303841b03ef');
+		expect(classify(d).id).toBe('sup-present');
+		const s = summarize(d);
+		expect(s).toMatchObject({ org: 0x84ce7040, line: 0x68fd70d2, present: 0x841b03ef, msg: '33/03' });
+		expect(fields(d).find((x) => x.start === 28).name).toContain('Present module');
+		const fam = fields(d).find((x) => x.start === 26);
+		expect(fam).toMatchObject({ name: 'Family', kind: 'family', text: '0x33' });
+		expect(matchesQuery(s, '33/03')).toBe(true);
+		expect(matchesQuery(s, '0x33/0x03')).toBe(true);
+		expect(matchesQuery(s, '33/02')).toBe(false);
+	});
+
 	it('separates the supervision series from the commissioning probe by the family byte', () => {
 		expect(classify(sup(0x00)).id).toBe('sup-beat');
 		expect(classify(genius({ type: 0x00, flags: 0x20 })).id).toBe('probe-req'); // family 0x66

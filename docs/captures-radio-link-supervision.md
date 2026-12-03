@@ -49,6 +49,17 @@ Bytes 28–29 = set mask, bytes 30–31 = cleared mask. The acoustic readout rep
 The `0x11`, `0x22` and `0x33/0x01` frames were also relayed by the other module (hops = 1).
 The series (`0x33/0x00`) is never relayed and never answered.
 
+### Six-module line `68fd70d2`, 03.12.2026: module missing / present
+
+Module `84ce6570` (6570, -86 dBm at the gateway) reports `841b03ef` (03ef, -36 dBm) as missing; `84ce7040` (7040) answers that it hears it.
+
+| Telegram | Time | Module | Hex |
+|---|---|---|---|
+| `0x33/0x02` | 21:32:37 | 6570 | `02ab0170ffffffff7084ce65707084ce657068fd70d20fe524003302841b03ef` |
+| `0x33/0x03` | 21:32:38 | 7040 | `02130070ffffffff7084ce70407084ce704068fd70d20fb024003303841b03ef` |
+
+Round before it: `0x11/00` 21:14:52, `0x22` 21:16:21 (`002c001b00`), `0x33/01` 21:17:23 (all six modules then send their series again until 21:32), after it `0x11/01` 21:34:39.
+
 Timeline after c90b was unscrewed (13.11. 17:18 first missed slot): `0x11/0x00` about 32 min later, `0x22` +90 s, `0x33/0x01` +60 s,
 `0x33/0x02` about 50 min later, `0x11/0x01` +2 min, fault `0x00/0x00` (0x08) +2 s, roughly 10.5 h after the first missed series.
 

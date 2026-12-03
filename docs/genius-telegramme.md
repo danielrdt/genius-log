@@ -40,6 +40,7 @@ Every telegram is sent many times in a row (wake-up of the sleeping receivers).
 | `0x33/0x00` | 28 B | 0x20 | 26 | **no** (never, 10 days) | **Daily series** per module, about 6–8 bursts about 2 min apart, starting at 00:03 of the line clock (17:15 UTC on the test line) | Medium–High | Observed daily since 08.11., no replies. The documentation (`acoustic-readout.md`, radio switch mask bit 3 `RadioLinkSupervision`) mentions "periodic link-supervision heartbeats"; Genius Control reported the failure of c90b as a radio link supervision fault. That exactly this series is the heartbeat is not proven. |
 | `0x33/0x01` | 28 B | 0x04 | 26 (+12 relayed) | yes (hops 1 on 08.11.) | unknown; came after 0x11/0x22 during commissioning and after a module failure | Low | 5 observations. |
 | `0x33/0x02` | 32 B | 0x24 | 10–20 | unknown | **Fault report "module missing"**: payload = SN of the missing module (`83a7c90b`) | Medium | 3 observations after failures; the second one 2 min before the fault. |
+| `0x33/0x03` | 32 B | 0x24 | 1–24 | yes | **"Module present"**: answer to a `0x33/0x02` report, payload = SN of the module the sender hears (`841b03ef`). First seen 03.12.2026 on the six-module line, 1 s after the report, from another module than the reporter (the reporter could not hear the module, a third one could) | Medium | 1 observation. Anticipated by the gateway source (`HPT_MODULE_PRESENT`). |
 | `0x11/0x00` | 30 B | 0x48 | 308–361 | yes (hops 1) | unknown; long burst with `b608`, seen after commissioning and on failure | Low | 7 observations; the payload is always the same. |
 | `0x11/0x01` | 28 B | 0x28 | 11 | unknown | unknown; 2 s before the fault on 14.11. | Low | 2 observations. |
 | `0x22/0x00` | 33 B | 0x08 | 23 | yes (hops 1 on 11.11.) | unknown; follows every 0x11 after exactly 92 s (not always received, missing on 15.11.). 5 payload bytes: time h:m:s of a free-running line clock + 16-bit day counter (see below) | Low (function), Medium (payload) | 6 observations; e.g. `0026390600` = 00:38:57, counter 6. |
@@ -60,6 +61,9 @@ Bit names as used by the Genius Gateway (`GeniusDeviceStatus.h`). They differ fr
 | `0x0020` | dismounted | gateway source only |
 
 ## Relations
+
+- **Notation:** `0xNN/MM` are the two raw bytes 26 and 27 of the frame (both are transmitted). Calling them "family" and "type" is our convention (also used in the gateway source); it is not known whether the device treats them as two fields or as one 16-bit message ID. The same type value occurs in several families (`0x00/00`, `0x33/00`, `0x66/00`), so only both bytes together (plus the length) identify a telegram.
+- **Supervision round (six-module line, 03.12.2026, UTC):** a module (6570, the farthest from the gateway at -86 dBm) missed the series of another one (03ef) → 31 min later `0x11/00` (21:14:52), `0x22` +89 s, `0x33/01` roll call +62 s, then all six modules send their series again (21:17–21:32), `0x33/02` naming 03ef (21:32:37), `0x33/03` from 7040 for 03ef (+1 s), `0x11/01` (21:34:39). On the test line the same round repeats about 5 h apart and, after the third round, the reporting module raises the fault (29.11.: `0x11/01` at 03:52:48, fault 2 s later). Whether the "present" answer prevents the fault is open (prediction: third round about 06:55 UTC).
 
 - **Commissioning:** `0x66/0x03` → probe request (`0x66/0x00`) → probe response (`0x66/0x01`, payload = SN of the partner module) → on Pro modules with supervision enabled, 26–47 min later `0x11` (from the module that did not start the commissioning), `0x22` 90 s later and `0x33/0x01`, then the daily series starts. Observed, not explained.
 - **Daily series:** `0x33/0x00` per module, not forwarded, no reply. The modules presumably only check whether they hear the series of the others.
@@ -94,7 +98,8 @@ Payload encrypted (high entropy), vendor and purpose unconfirmed. No connection 
 ## Open questions
 
 - Meaning of the flags (byte 24) and of the 5 payload bytes of `0x66/0x03`.
-- Function of `0x11`, `0x22`, `0x33/0x01` and `0x11/0x01`.
+- Function of `0x11`, `0x22`, `0x33/0x01` and `0x11/0x01` (see the supervision round above for the order; the roles are interpretations).
+- Whether the `0x33/0x03` answer stops the escalation (no fault after the first round on 03.12.).
 - Whether `0x33/0x02` and the fault (`0x00/0x00`, 0x08) are forwarded (needs a line with at least 3 modules).
 - Whether the interpretation of the daily series as radio link supervision is right (counter-check: after a module was screwed back in, the line stayed silent until re-commissioning).
 - Why single bursts of the series are missing (seq 92, 93, 95, 142, 143, 145 on 12.11.). On 16. and 18.11. only 2–4 of about 6 bursts of c90b/bc5f arrived; both modules reach the gateway at −87 to −88 dBm, i.e. at the edge of the range. The logger was stable during that time.

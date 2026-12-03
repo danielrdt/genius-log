@@ -27,11 +27,19 @@ docker run -d --name genius-logger --restart unless-stopped \
   ghcr.io/danielrdt/genius-log:latest
 ```
 
+With Docker Compose (uses the same image):
+
+```bash
+docker compose pull && docker compose up -d
+```
+
 ### Build it yourself
+
+Needs BuildKit (the default in current Docker versions; the legacy builder cannot parse `$BUILDPLATFORM`).
 
 ```bash
 cp .env.example .env      # adjust GATEWAY_URL, GG_USER, GG_PASSWORD
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 Then open `http://<host>:3000`. Data: `data/packets-YYYY-MM-DD.jsonl`, `data/events-YYYY-MM-DD.jsonl`

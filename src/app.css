@@ -31,6 +31,6 @@ a { color: var(--accent); }
 /* byte colouring */
 .k-rem-tx { background: #b9b2a6; } .k-sn { background: #6fd0e6; } .k-line { background: #f3c24c; }
 .k-hops { background: #c39be8; } .k-seq { background: #cfc6b8; } .k-flags { background: #e9a4a4; }
-.k-type { background: #ff9a5b; } .k-value { background: #8fe0a8; } .k-const { background: transparent; }
+.k-type { background: #ff9a5b; } .k-family { background: #f5a96b; } .k-value { background: #8fe0a8; } .k-const { background: transparent; }
 .k-payload { background: #b7b0d8; }
-.k-rem-tx, .k-sn, .k-line, .k-hops, .k-seq, .k-flags, .k-type, .k-value, .k-payload { color: #111; }
+.k-rem-tx, .k-sn, .k-line, .k-hops, .k-seq, .k-flags, .k-type, .k-family, .k-value, .k-payload { color: #111; }

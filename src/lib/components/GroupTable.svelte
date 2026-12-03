@@ -17,7 +17,7 @@
 	<table>
 		<thead>
 			<tr>
-				<th>Time</th><th>Type</th><th>Count</th><th>Duration</th><th title="Genius: Org SN · RF: sender">Org SN / sender</th><th title="Genius: Fwd SN · RF: recipient">Fwd SN / recipient</th>
+				<th>Time</th><th>Type</th><th title="Raw bytes 26/27: message family / message type">Fam/Type</th><th>Count</th><th>Duration</th><th title="Genius: Org SN · RF: sender">Org SN / sender</th><th title="Genius: Fwd SN · RF: recipient">Fwd SN / recipient</th>
 				<th>Line ID</th><th>Hops</th><th>RSSI</th><th>Bytes</th>
 			</tr>
 		</thead>
@@ -26,10 +26,11 @@
 				<tr class:sel={g.id === selectedId} class:open={g.open} onclick={() => onselect(g)}>
 					<td class="mono" title={date(g.firstT)}>{time(g.firstT)}</td>
 					<td><span class="chip {g.s.cls}">{g.s.typeName}</span></td>
+					<td class="mono">{g.s.msg ?? ''}</td>
 					<td class="mono r">{g.count}×</td>
 					<td class="mono r">{dur(g)}</td>
 					{#if g.s.rf}
-						<td class="mono" title="Absender">{sn(g.s.src)}</td>
+						<td class="mono" title="Sender">{sn(g.s.src)}</td>
 						<td class="mono" title="Recipient">{sn(g.s.dst)}</td>
 					{:else}
 						<td class="mono" title={g.s.org !== undefined ? formatSn(g.s.org) : ''}>{sn(g.s.org)}</td>
@@ -41,7 +42,7 @@
 					<td class="mono r">{g.s.len}</td>
 				</tr>
 			{:else}
-				<tr><td colspan="10" class="muted empty">No packets.</td></tr>
+				<tr><td colspan="11" class="muted empty">No packets.</td></tr>
 			{/each}
 		</tbody>
 	</table>

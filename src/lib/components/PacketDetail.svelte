@@ -45,7 +45,7 @@
 		<dt>First packet</dt><dd>{full(group.firstT)}</dd>
 		<dt>Last packet</dt><dd>{full(group.lastT)}</dd>
 		{#if s.rf}
-			<dt>Protokoll</dt>
+			<dt>Protocol</dt>
 			<dd>Not a Genius telegram. Second radio protocol (unknown/undocumented), payload probably encrypted.</dd>
 			<dt>Hub / device</dt>
 			<dd class="mono">{s.hub.toString(16).padStart(8, '0')} / {s.device !== undefined ? s.device.toString(16).padStart(8, '0') : '–'}</dd>
@@ -58,10 +58,10 @@
 	</dl>
 
 	<table>
-		<thead><tr><th>Offset</th><th>Bytes</th><th>Feld</th><th>Wert</th></tr></thead>
+		<thead><tr><th>Offset</th><th>Bytes</th><th>Field</th><th>Value</th></tr></thead>
 		<tbody>
 			{#each fl as f, i (i)}
-				{#if f.kind !== 'const' || f.name === 'Familie'}
+				{#if f.kind !== 'const'}
 					<tr class:hot={hovered === i} onmouseenter={() => (hovered = i)} onmouseleave={() => (hovered = null)}>
 						<td class="mono">{f.start}{f.len > 1 ? `–${f.start + f.len - 1}` : ''}</td>
 						<td class="mono">{slice(f).map(h2).join(' ')}</td>

@@ -89,9 +89,10 @@ export const PACKET_TYPES = {
 	'batt-ok': { name: 'Battery low cleared', cls: 't-alarm-stop' },
 	status: { name: 'Status change', cls: 't-new' },
 	// Family 0x33: radio link supervision (daily series per module, fault report)
-	'sup-beat': { name: 'Radio link series', cls: 't-sup' },
-	'sup-33-1': { name: '0x33/01 (unclear)', cls: 't-new' },
-	'sup-missing': { name: 'Radio link: module missing', cls: 't-sup-miss' },
+	'sup-beat': { name: 'Radio link series (0x33/00)', cls: 't-sup' },
+	'sup-33-1': { name: 'Radio link roll call (0x33/01)', cls: 't-new' },
+	'sup-missing': { name: 'Radio link: module missing (0x33/02)', cls: 't-sup-miss' },
+	'sup-present': { name: 'Radio link: module present (0x33/03)', cls: 't-sup' },
 	'x11-0': { name: '0x11/00 (unclear)', cls: 't-new' },
 	'x11-1': { name: '0x11/01 (unclear)', cls: 't-new' },
 	'x22-0': { name: '0x22/00 (unclear)', cls: 't-new' },
@@ -126,7 +127,8 @@ export const PACKET_INFO = {
 	'fault-radio': { conf: 'high', text: 'Radio network fault: at the same time Genius Control showed "Störung der Funkvernetzung" for the sender. The missing module is only named in telegram 0x33/02.' },
 	'fault-ack': { conf: 'high', text: 'Fault muted at the detector with the button (Genius Control: "quittiert"). Detector SN identical to the fault.' },
 	'sup-beat': { conf: 'medium', text: 'Daily series per module at the same time of day, probably the heartbeat of the radio link supervision (documentation: "periodic link-supervision heartbeats"). Not forwarded, no reply.' },
-	'sup-33-1': { conf: 'low', text: 'Unclear; came after 0x11 and 0x22.' },
+	'sup-33-1': { conf: 'low', text: 'Probably the roll call of a supervision round: afterwards all modules of the line send their series again. Comes after 0x11 and 0x22.' },
+	'sup-present': { conf: 'medium', text: 'A module answers a "module missing" report: the payload names the SN of the module it hears. Seen once (6 modules, 03.12.2026), 1 s after the report, from a module other than the reporter.' },
 	'sup-missing': { conf: 'medium', text: 'Radio link disturbed: the payload names the SN of the missing radio module. Seen when a module failed, last time shortly before the fault.' },
 	'x11-0': { conf: 'low', text: 'Unclear; long burst with payload b608, seen after commissioning and when a module failed; forwarded.' },
 	'x11-1': { conf: 'low', text: 'Unclear; seen once, 2 s before the fault.' },
@@ -206,6 +208,7 @@ export function classify(data) {
 	else if (t === 0x01 && len === 32) id = 'probe-resp';
 	else if (t === 0x01 && len === 28 && fam === 0x33) id = 'sup-33-1';
 	else if (t === 0x02 && len === 32 && fam === 0x33) id = 'sup-missing';
+	else if (t === 0x03 && len === 32 && fam === 0x33) id = 'sup-present';
 	else if (t === 0x00 && len === 30 && fam === 0x11) id = 'x11-0';
 	else if (t === 0x01 && len === 28 && fam === 0x11) id = 'x11-1';
 	else if (t === 0x00 && len === 33 && fam === 0x22) id = 'x22-0';
@@ -223,6 +226,7 @@ export function classify(data) {
 
 const be32 = (d, o) => ((d[o] << 24) | (d[o + 1] << 16) | (d[o + 2] << 8) | d[o + 3]) >>> 0;
 const le32 = (d, o) => ((d[o + 3] << 24) | (d[o + 2] << 16) | (d[o + 1] << 8) | d[o]) >>> 0;
+const hex2 = (n) => n.toString(16).padStart(2, '0');
 const hex8 = (n) => n.toString(16).padStart(8, '0').toUpperCase();
 
 export function formatSn(n) {
@@ -268,7 +272,7 @@ export function fields(data) {
 	add(23, 1, 'Sequence', 'seq', String(data[23]));
 	add(24, 1, 'Flags', 'flags', '0x' + hexOf(24, 1));
 	add(25, 1, 'constant', 'const', hexOf(25, 1));
-	add(26, 1, 'Family', 'const', '0x' + hexOf(26, 1));
+	add(26, 1, 'Family', 'family', '0x' + hexOf(26, 1));
 	add(27, 1, 'Type', 'type', '0x' + hexOf(27, 1));
 
 	const type = classify(data).id;
@@ -288,6 +292,10 @@ export function fields(data) {
 			break;
 		case 'sup-missing':
 			add(28, 4, 'Missing module (SN)', 'sn', formatSn(be32(data, 28)));
+			pos = 32;
+			break;
+		case 'sup-present':
+			add(28, 4, 'Present module (SN)', 'sn', formatSn(be32(data, 28)));
 			pos = 32;
 			break;
 		case 'x11-0':
@@ -394,6 +402,8 @@ export function summarize(data) {
 	if (type.id === 'commissioning') s.newLine = be32(data, 28);
 	if (type.id === 'probe-resp') s.req = be32(data, 28);
 	if (type.id === 'sup-missing') s.missing = be32(data, 28);
+	if (type.id === 'sup-present') s.present = be32(data, 28);
+	if (data.length > 27) s.msg = `${hex2(data[26])}/${hex2(data[27])}`;
 	return s;
 }
 
@@ -417,9 +427,10 @@ export function remTxFromHex(hex) {
 export function matchesQuery(s, q) {
 	q = q.trim().toLowerCase();
 	if (!q) return true;
-	const nums = [s.org, s.fwd, s.line, s.detector, s.newLine, s.req, s.missing, s.src, s.dst].filter((n) => n !== undefined);
+	const nums = [s.org, s.fwd, s.line, s.detector, s.newLine, s.req, s.missing, s.present, s.src, s.dst].filter((n) => n !== undefined);
 	for (const n of nums) {
 		if (String(n) === q || hex8(n).toLowerCase().includes(q.replace(/^0x/, ''))) return true;
 	}
+	if (s.msg && q.replace(/0x/g, '') === s.msg) return true; // e.g. "33/02" or "0x33/0x02"
 	return s.typeName.toLowerCase().includes(q);
 }
